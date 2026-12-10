@@ -30,7 +30,7 @@
     "npm:baseline-browser-mapping@2.11.42": "2.11.42",
     "npm:browserslist-lint@0.4.0": "0.4.0",
     "npm:cssnano-preset-advanced@10.0.0": "10.0.0_postcss@8.5.34",
-    "npm:cssnano@10.0.0": "10.0.0_postcss@8.5.34",
+    "npm:cssnano@10.0.1": "10.0.1_postcss@8.5.34",
     "npm:eslint-config-prettier@10.1.9": "10.1.9_eslint@10.16.0_jiti@2.7.0",
     "npm:eslint-plugin-import@2.32.0": "2.32.0_eslint@9.39.5_acorn@8.19.0",
     "npm:eslint-plugin-jsdoc@65.6.3": "65.6.3_eslint@10.16.0_typescript@7.0.2_jiti@2.7.0",
@@ -1286,8 +1286,8 @@
         "caniuse-lite"
       ]
     },
-    "caniuse-lite@1.0.30001828": {
-      "integrity": "sha512-7MWeT+3DlrpuDybTWHl4Zb1Z80Z1fLLnOXuBjDXebzDVcqnEWUlV8JcbASg8B8BhcW8QT2UiR1KAtzYFIZHZYA=="
+    "caniuse-lite@1.0.30001832": {
+      "integrity": "sha512-0KbDOsXFf/+Ix/qEevRwpAiXFlsOzDcLU0dJsM9uc8G4q+6lzuJ60mz0qZoRPmdXD4lrd6Vl5iC1fn1zw8Qgvw=="
     },
     "chalk@4.1.2": {
       "integrity": "sha512-oKnbhFyRIXpUuez8iBMmyEa4nbj4IOQyuhc/wy9kY7/WVPcwIO9VA668Pu8RkO7+0G76SLROeyw9CpQ061i4mA==",
@@ -1428,8 +1428,8 @@
         "postcss"
       ]
     },
-    "cssnano@10.0.0_postcss@8.5.34": {
-      "integrity": "sha512-Ic7KNIMa4syYihwK6OwjdTuqi/XuYUMHeOi1rwFT40wkPhlQ6XOPc3rGcooGdinq0eJIKZh1YSmt5mCySs9wQg==",
+    "cssnano@10.0.1_postcss@8.5.34": {
+      "integrity": "sha512-DQme3LsWE8PlaM4pyNY4XeCtRTLBSm1I82ovKUPcZHtsnHYbgxvxgGm187J+tyTj7j0zoWCOKClvJR/ugMu2MQ==",
       "dependencies": [
         "@colordx/core",
         "@csstools/css-tokenizer",
@@ -3792,7 +3792,7 @@
       "npm:baseline-browser-mapping@2.11.42",
       "npm:browserslist-lint@0.4.0",
       "npm:cssnano-preset-advanced@10.0.0",
-      "npm:cssnano@10.0.0",
+      "npm:cssnano@10.0.1",
       "npm:eslint-config-prettier@10.1.9",
       "npm:eslint-plugin-import@2.32.0",
       "npm:eslint-plugin-jsdoc@65.6.3",
