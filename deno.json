@@ -3,8 +3,10 @@
     "@eslint/css": "npm:@eslint/css@2.0.1",
     "@playwright/test": "npm:@playwright/test@1.65.1",
     "@std/assert": "jsr:@std/assert@1.0.19",
+    "@std/csv": "jsr:@std/csv@1.0.6",
     "@std/fs": "jsr:@std/fs@1.0.24",
     "@std/path": "jsr:@std/path@1.1.6",
+    "@std/streams": "jsr:@std/streams@1.2.0",
     "@std/testing": "jsr:@std/testing@1.0.21",
     "@std/html": "jsr:@std/html@1.0.7",
     "@typescript-eslint/eslint-plugin": "npm:@typescript-eslint/eslint-plugin@8.73.0",
@@ -63,6 +65,10 @@
     "git:pre-commit": {
       "description": "Updates and validadates the code as done in CI",
       "command": "deno install && deno task deno:lock-update && deno test --coverage --allow-read=tmp/ --allow-write=tmp/ && deno lint && deno task eslint:check && deno task stylelint:check && deno task prettier:debug-check && deno task prettier:write && deno fmt && deno check ."
+    },
+    "ons:update": {
+      "description": "Updates ONS data files and regenerates LAD prefixes",
+      "command": "deno run --allow-net=geoportal.statistics.gov.uk:443,opendata.arcgis.com:443,github.com --allow-read=./assets/files/gov-data/,./tmp,./src --allow-write=./assets/files/gov-data,./tmp --allow-env=GITHUB_OUTPUT,GITHUB_REPOSITORY,GH_TOKEN ./scripts/update-ons-data.mts"
     },
     "playwright:install": {
       "description": "Installs Playwright dependencies",
