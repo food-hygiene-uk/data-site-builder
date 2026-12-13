@@ -1,0 +1,130 @@
+name: update-ons-data.yml - Sync ONS Data & Publish Release
+
+# Control concurrent executions
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+on:
+  workflow_dispatch: # Manual trigger
+  schedule:
+    - cron: "5 0 * * 1,4"
+
+permissions:
+  contents: write
+
+jobs:
+  command-outputs:
+    name: Set "outputs" from command execution
+    runs-on: ubuntu-latest
+    outputs:
+      DENO_VERSION: ${{ steps.commands.outputs.DENO_VERSION }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .deno-version
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+
+      - name: Commands
+        id: commands
+        run: |
+          echo "DENO_VERSION=$(cat .deno-version)" >> "$GITHUB_OUTPUT"
+
+  sync-ons:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    needs: [command-outputs]
+    env:
+      DENO_VERSION: ${{ needs.command-outputs.outputs.DENO_VERSION }}
+
+    steps:
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - name: Get GitHub Commit Credentials
+        id: commit-credentials
+        env:
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+
+          BOT_USER="${APP_SLUG}%5Bbot%5D"
+
+          USER_ID="$(gh api "users/${BOT_USER}" --jq .id 2>/tmp/gh-api.err || true)"
+          USER_LOGIN="$(gh api "users/${BOT_USER}" --jq .login 2>/tmp/gh-api.err || true)"
+
+          if [ -z "${USER_ID:-}" ] || [ -z "${USER_LOGIN:-}" ]; then
+            echo "ERROR: failed to get bot user info for ${APP_SLUG}[bot]"
+            sed -n '1,200p' /tmp/gh-api.err
+            exit 1
+          fi
+
+          echo "user-name=${USER_LOGIN}" >> "$GITHUB_OUTPUT"
+          echo "user-email=${USER_ID}+${USER_LOGIN}@https://github.com" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout source repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          fetch-depth: 1
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+
+      - name: Sync ONS datasets & generate LAD postcodes
+        id: sync
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: deno task ons:update
+
+      - name: Upload Release assets & clean up temporary files
+        if: steps.sync.outputs.nspl_path != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          NSPL_PATH: ${{ steps.sync.outputs.nspl_path }}
+        run: |
+          set -euo pipefail
+          tar -czf tmp/lad-postcodes.tar.gz -C tmp lad-postcodes
+
+          if ! gh release view latest >/dev/null 2>&1; then
+            gh release create latest \
+              --title "Latest ONS Postcode Lookup & Derived Files" \
+              --notes "Automated release of ONS PRD_NSPL CSV and derived LAD postcode JSON chunks."
+          else
+            for asset in $(gh release view latest --json assets --jq '.assets[].name'); do
+              gh release delete-asset latest "$asset" --yes
+            done
+          fi
+
+          gh release upload latest "$NSPL_PATH" "tmp/lad-postcodes.tar.gz" --clobber
+          rm -rf "$NSPL_PATH" tmp
+
+      - name: Commit updated manifest and NAC_LAD lookup
+        env:
+          USER_NAME: ${{ steps.commit-credentials.outputs.user-name }}
+          USER_EMAIL: ${{ steps.commit-credentials.outputs.user-email }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git config --local user.name "${USER_NAME}"
+          git config --local user.email "${USER_EMAIL}"
+
+          git add -A assets/files/gov-data/
+          if ! git diff --staged --quiet; then
+            git commit -m "chore(data): update ONS manifest and NAC_LAD lookup"
+            git push origin HEAD:${{ env.GITHUB_REF_NAME }}
+          else
+            echo "No repository changes to commit."
+          fi
