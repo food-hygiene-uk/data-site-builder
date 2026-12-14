@@ -133,6 +133,30 @@ jobs:
         working-directory: ./repos/source
         run: deno task build
 
+      - name: Generate site
+        working-directory: ./repos/source
+        run: deno task build
+
+      - name: Download and extract LAD data into dist
+        working-directory: ./repos/source
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p tmp ./dist/files
+
+          if gh release download latest \
+            --pattern "lad-postcodes.tar.gz" \
+            --dir tmp \
+            --clobber 2>/dev/null; then
+            tar -xzf tmp/lad-postcodes.tar.gz -C ./dist/files
+            echo "Successfully extracted LAD data to ./dist/files/lad-postcodes"
+          else
+            echo "No LAD archive found in 'latest' release. Skipping."
+          fi
+
+          rm -rf tmp
+
       - name: Checkout GitHub Pages repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
