@@ -12,6 +12,7 @@ interface HubDataset {
   id: string;
   attributes: {
     name: string;
+    type?: string;
     created: number;
   };
 }
@@ -30,12 +31,12 @@ export type Manifest = Partial<Record<ProductTag, ManifestEntry>>;
 Queries the ONS Open Geography Portal ArcGIS Hub API for the newest matching dataset.
 
 @param tag The ONS product tag ("PRD_NSPL" or "NAC_LAD").
-@param isTitleMatch A predicate function to filter dataset titles.
+@param isMatch A predicate function to filter dataset titles.
 @returns The most recently created matching dataset metadata.
 */
 async function findLatestDataset(
   tag: ProductTag,
-  isTitleMatch: (name: string) => boolean,
+  isMatch: (dataset: HubDataset) => boolean,
 ): Promise<HubDataset> {
   const url =
     `https://geoportal.statistics.gov.uk/api/v3/datasets?filter[tags]=${tag}&sort=-created&page[size]=25`;
@@ -50,9 +51,7 @@ async function findLatestDataset(
   const json = await response.json();
   const datasets: HubDataset[] = json.data ?? [];
 
-  const match = datasets.find((dataset) =>
-    isTitleMatch(dataset.attributes.name)
-  );
+  const match = datasets.find((dataset) => isMatch(dataset));
   if (!match) {
     throw new Error(`No matching dataset found for tag "${tag}".`);
   }
@@ -88,6 +87,75 @@ async function downloadCsvStream(
     truncate: true,
   });
   await response.body.pipeTo(file.writable);
+}
+
+/**
+Downloads a ZIP archive from ArcGIS Open Data and extracts its CSV contents.
+
+@param datasetId The ArcGIS Hub dataset ID for a specific ONS release.
+@param destinationCsvPath The destination file path for the extracted CSV.
+*/
+async function downloadAndExtractZipCsv(
+  datasetId: string,
+  destinationCsvPath: string,
+): Promise<void> {
+  const itemId = datasetId.split("_", 1)[0];
+  const zipUrl =
+    `https://www.arcgis.com/sharing/rest/content/items/${itemId}/data`;
+  const zipPath = join(TMP_DIR, `${itemId}.zip`);
+  const extractDirectory = join(TMP_DIR, `extract_${itemId}`);
+
+  console.log(`Downloading static ZIP ${zipUrl} -> ${zipPath}`);
+  const response = await fetch(zipUrl);
+
+  if (!response.ok || !response.body) {
+    throw new Error(
+      `Failed to download ZIP (${response.status} ${response.statusText})`,
+    );
+  }
+
+  const file = await Deno.open(zipPath, {
+    create: true,
+    write: true,
+    truncate: true,
+  });
+  await response.body.pipeTo(file.writable);
+
+  await Deno.mkdir(extractDirectory, { recursive: true });
+  const unzipCommand = new Deno.Command("unzip", {
+    args: [
+      "-o",
+      "-j",
+      "-C",
+      zipPath,
+      "Data/NSPL_*.csv",
+      "-d",
+      extractDirectory,
+    ],
+  });
+  const { success, stderr } = await unzipCommand.output();
+  if (!success) {
+    throw new Error(
+      `Failed to unzip ${zipPath}: ${new TextDecoder().decode(stderr)}`,
+    );
+  }
+
+  let extractedCsv: string | undefined;
+  for await (const entry of Deno.readDir(extractDirectory)) {
+    if (entry.isFile && entry.name.endsWith(".csv")) {
+      extractedCsv = join(extractDirectory, entry.name);
+      break;
+    }
+  }
+
+  if (!extractedCsv) {
+    throw new Error(`No NSPL CSV found inside ${zipPath}`);
+  }
+
+  await Deno.rename(extractedCsv, destinationCsvPath);
+  await Deno.remove(zipPath);
+  await Deno.remove(extractDirectory, { recursive: true });
+  console.log(`Extracted CSV -> ${destinationCsvPath}`);
 }
 
 /**
@@ -200,18 +268,23 @@ Checks a single ONS product tag against the manifest, replacing the old file if 
 @param manifest The current manifest object to read and update.
 @param tag The ONS product tag ("PRD_NSPL" or "NAC_LAD").
 @param destinationDirectory The directory where the downloaded CSV will be saved.
-@param isTitleMatch A predicate function to filter dataset titles.
+@param isMatch A predicate function to filter dataset titles.
 @param isExistingValid Whether the existing manifest entry's file/release is still intact.
+@param downloadFunction A function to download the dataset (either CSV stream or ZIP extraction).
 @returns True if a dataset was downloaded; false if already up to date.
 */
 async function didSyncProduct(
   manifest: Manifest,
   tag: ProductTag,
   destinationDirectory: string,
-  isTitleMatch: (name: string) => boolean,
+  isMatch: (dataset: HubDataset) => boolean,
   isExistingValid: boolean,
+  downloadFunction: (
+    datasetId: string,
+    destinationPath: string,
+  ) => Promise<void>,
 ): Promise<boolean> {
-  const latest = await findLatestDataset(tag, isTitleMatch);
+  const latest = await findLatestDataset(tag, isMatch);
   const existing = manifest[tag];
 
   if (isExistingValid && existing?.id === latest.id) {
@@ -224,7 +297,7 @@ async function didSyncProduct(
 
   const safeName = latest.attributes.name.replaceAll("/", "-");
   const filename = `${safeName}.csv`;
-  await downloadCsvStream(latest.id, join(destinationDirectory, filename));
+  await downloadFunction(latest.id, join(destinationDirectory, filename));
 
   manifest[tag] = {
     id: latest.id,
@@ -263,10 +336,12 @@ export async function syncOnsDatasets(
     manifest,
     "PRD_NSPL",
     TMP_DIR,
-    (name: string) =>
-      /National Statistics Postcode Lookup/i.test(name) &&
-      /Hosted Table/i.test(name),
+    (dataset) =>
+      /National Statistics Postcode Lookup/i.test(dataset.attributes.name) &&
+      !/Hosted Table/i.test(dataset.attributes.name) &&
+      dataset.attributes.type === "CSV Collection",
     isNsplReleaseValid,
+    downloadAndExtractZipCsv,
   );
 
   const isLadFileValid = !isForced &&
@@ -277,10 +352,11 @@ export async function syncOnsDatasets(
     manifest,
     "NAC_LAD",
     GOV_DATA_DIR,
-    (name) =>
-      /Local Authority Districts/i.test(name) &&
-      /Names and Codes in the UK/i.test(name),
+    (dataset) =>
+      /Local Authority Districts/i.test(dataset.attributes.name) &&
+      /Names and Codes in the UK/i.test(dataset.attributes.name),
     isLadFileValid,
+    downloadCsvStream,
   );
 
   if (isNsplUpdated || isLadUpdated) {

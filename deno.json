@@ -66,7 +66,7 @@
     },
     "ons:update": {
       "description": "Updates ONS data files and regenerates LAD prefixes",
-      "command": "deno run --allow-net=geoportal.statistics.gov.uk:443,opendata.arcgis.com:443,github.com,api.github.com:443 --allow-read=./assets/files/gov-data/,./tmp,./src --allow-write=./assets/files/gov-data,./tmp --allow-env=GITHUB_OUTPUT,GITHUB_REPOSITORY,GH_TOKEN ./scripts/update-ons-data.mts"
+      "command": "deno run --allow-net=geoportal.statistics.gov.uk:443,opendata.arcgis.com:443,www.arcgis.com:443,github.com,api.github.com:443 --allow-read=./assets/files/gov-data/,./tmp,./src --allow-write=./assets/files/gov-data,./tmp --allow-env=GITHUB_OUTPUT,GITHUB_REPOSITORY,GH_TOKEN --allow-run=unzip ./scripts/update-ons-data.mts"
     },
     "playwright:install": {
       "description": "Installs Playwright dependencies",
