@@ -38,7 +38,8 @@ async function findLatestDataset(
   tag: ProductTag,
   isMatch: (dataset: HubDataset) => boolean,
 ): Promise<HubDataset> {
-  const url = `https://geoportal.statistics.gov.uk/api/v3/datasets?filter[tags]=${tag}&sort=-created&page[size]=25`;
+  const url =
+    `https://geoportal.statistics.gov.uk/api/v3/datasets?filter[tags]=${tag}&sort=-created&page[size]=25`;
 
   const response = await fetch(url);
   if (!response.ok) {
@@ -122,7 +123,15 @@ async function downloadAndExtractZipCsv(
 
   await Deno.mkdir(extractDirectory, { recursive: true });
   const unzipCommand = new Deno.Command("unzip", {
-    args: ["-o", "-j", "-C", zipPath, "Data/NSPL_*.csv", "-d", extractDirectory],
+    args: [
+      "-o",
+      "-j",
+      "-C",
+      zipPath,
+      "Data/NSPL_*.csv",
+      "-d",
+      extractDirectory,
+    ],
   });
   const { success, stderr } = await unzipCommand.output();
   if (!success) {
@@ -270,7 +279,10 @@ async function didSyncProduct(
   destinationDirectory: string,
   isMatch: (dataset: HubDataset) => boolean,
   isExistingValid: boolean,
-  downloadFunction: (datasetId: string, destinationPath: string) => Promise<void>,
+  downloadFunction: (
+    datasetId: string,
+    destinationPath: string,
+  ) => Promise<void>,
 ): Promise<boolean> {
   const latest = await findLatestDataset(tag, isMatch);
   const existing = manifest[tag];
