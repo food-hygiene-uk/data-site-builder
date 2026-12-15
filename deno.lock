@@ -30,7 +30,7 @@
     "npm:baseline-browser-mapping@2.11.42": "2.11.42",
     "npm:browserslist-lint@0.4.0": "0.4.0",
     "npm:cssnano-preset-advanced@10.0.0": "10.0.0_postcss@8.5.34",
-    "npm:cssnano@10.0.1": "10.0.1_postcss@8.5.34",
+    "npm:cssnano@10.0.2": "10.0.2_postcss@8.5.34",
     "npm:eslint-config-prettier@10.1.9": "10.1.9_eslint@10.16.0_jiti@2.7.0",
     "npm:eslint-plugin-import@2.32.0": "2.32.0_eslint@9.39.5_acorn@8.19.2",
     "npm:eslint-plugin-jsdoc@65.7.4": "65.7.4_eslint@10.16.0_typescript@6.0.3_jiti@2.7.0",
@@ -1428,8 +1428,8 @@
         "postcss"
       ]
     },
-    "cssnano@10.0.1_postcss@8.5.34": {
-      "integrity": "sha512-DQme3LsWE8PlaM4pyNY4XeCtRTLBSm1I82ovKUPcZHtsnHYbgxvxgGm187J+tyTj7j0zoWCOKClvJR/ugMu2MQ==",
+    "cssnano@10.0.2_postcss@8.5.34": {
+      "integrity": "sha512-Vim337oR3Yj2bquHoyG1+lF2NRHsyFgqb3F7CwCEq6K6KJTCG/mtJyV462IZa8EoRe6ALqfVHLYskUjDwppA2A==",
       "dependencies": [
         "@colordx/core",
         "@csstools/css-tokenizer",
@@ -3792,7 +3792,7 @@
       "npm:baseline-browser-mapping@2.11.42",
       "npm:browserslist-lint@0.4.0",
       "npm:cssnano-preset-advanced@10.0.0",
-      "npm:cssnano@10.0.1",
+      "npm:cssnano@10.0.2",
       "npm:eslint-config-prettier@10.1.9",
       "npm:eslint-plugin-import@2.32.0",
       "npm:eslint-plugin-jsdoc@65.7.4",
