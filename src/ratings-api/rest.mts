@@ -1,5 +1,7 @@
 import { sleep } from "../lib/sleep/sleep.mts";
 
+const API_BASE_URL = "https://api.ratings.food.gov.uk/";
+
 const fetchInit = {
   headers: {
     accept: "application/json",
@@ -22,16 +24,14 @@ const fetchInit = {
   credentials: "omit",
 } satisfies RequestInit;
 
-type FetchInitOptions =
-  | {
-    language?: "cy-GB" | "en-GB";
-    type?: "json" | "xml";
-  }
-  | undefined;
+type FetchInitOptions = {
+  language?: "cy-GB" | "en-GB";
+  type?: "json" | "xml";
+};
 
-const createFetchInit = (options: FetchInitOptions): RequestInit => {
+const createFetchInit = (options?: FetchInitOptions): RequestInit => {
   const language = options?.language === "cy-GB" ? "cy-GB" : "";
-  const type = `applicaion/${options?.type ?? "json"}`;
+  const type = `application/${options?.type ?? "json"}`;
 
   return {
     ...fetchInit,
@@ -43,79 +43,42 @@ const createFetchInit = (options: FetchInitOptions): RequestInit => {
   };
 };
 
-export const authorities = async (
+const fetchEndpoint = async (
+  path: string,
   options?: FetchInitOptions,
 ): Promise<string> => {
-  const init = createFetchInit(options);
+  const url = `${API_BASE_URL}/${path}`;
+  const response = await fetch(url, createFetchInit(options));
 
-  const response = await fetch(
-    "https://api.ratings.food.gov.uk/authorities",
-    init,
-  );
+  if (!response.ok) {
+    throw new Error(
+      `Failed to fetch ${url}: ${response.status} ${response.statusText}`,
+    );
+  }
+
   return await response.text();
 };
 
-export const businessTypes = async (
-  options?: FetchInitOptions,
-): Promise<string> => {
-  const init = createFetchInit(options);
+export const authorities = (options?: FetchInitOptions): Promise<string> =>
+  fetchEndpoint("authorities", options);
 
-  const response = await fetch(
-    "https://api.ratings.food.gov.uk/businesstypes",
-    init,
-  );
-  return await response.text();
-};
+export const businessTypes = (options?: FetchInitOptions): Promise<string> =>
+  fetchEndpoint("businesstypes", options);
 
-export const countries = async (
-  options?: FetchInitOptions,
-): Promise<string> => {
-  const init = createFetchInit(options);
+export const countries = (options?: FetchInitOptions): Promise<string> =>
+  fetchEndpoint("countries", options);
 
-  const response = await fetch(
-    "https://api.ratings.food.gov.uk/countries",
-    init,
-  );
-  return await response.text();
-};
+export const ratings = (options?: FetchInitOptions): Promise<string> =>
+  fetchEndpoint("ratings", options);
 
-export const ratings = async (options?: FetchInitOptions): Promise<string> => {
-  const init = createFetchInit(options);
+export const regions = (options?: FetchInitOptions): Promise<string> =>
+  fetchEndpoint("regions", options);
 
-  const response = await fetch("https://api.ratings.food.gov.uk/ratings", init);
-  return await response.text();
-};
+export const schemeTypes = (options?: FetchInitOptions): Promise<string> =>
+  fetchEndpoint("schemetypes", options);
 
-export const regions = async (options?: FetchInitOptions): Promise<string> => {
-  const init = createFetchInit(options);
-
-  const response = await fetch("https://api.ratings.food.gov.uk/regions", init);
-  return await response.text();
-};
-
-export const schemeTypes = async (
-  options?: FetchInitOptions,
-): Promise<string> => {
-  const init = createFetchInit(options);
-
-  const response = await fetch(
-    "https://api.ratings.food.gov.uk/schemetypes",
-    init,
-  );
-  return await response.text();
-};
-
-export const scoreDescriptors = async (
-  options?: FetchInitOptions,
-): Promise<string> => {
-  const init = createFetchInit(options);
-
-  const response = await fetch(
-    "https://api.ratings.food.gov.uk/scoredescriptors",
-    init,
-  );
-  return await response.text();
-};
+export const scoreDescriptors = (options?: FetchInitOptions): Promise<string> =>
+  fetchEndpoint("scoredescriptors", options);
 
 export const localAuthorityData = async (url: string): Promise<string> => {
   // It appears the redirect handler is rate limited, but the data files are not.
@@ -126,12 +89,10 @@ export const localAuthorityData = async (url: string): Promise<string> => {
     "https://ratings.food.gov.uk/api/open-data-files/",
   );
 
-  let attempts = 0;
   const maxAttempts = 5;
-  let delay = 1000; // Initial delay of 1 second
+  let delay = 1000;
 
-  while (attempts < maxAttempts) {
-    attempts++;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
       const response = await fetch(redirectedURL, fetchInit);
       const content = await response.text();
@@ -140,40 +101,39 @@ export const localAuthorityData = async (url: string): Promise<string> => {
         return content;
       }
 
-      if (response.status === 504 && attempts < maxAttempts) {
+      if (response.status === 504 && attempt < maxAttempts) {
         console.warn(
-          `Attempt ${attempts} failed for ${redirectedURL}: 504 Gateway Timeout. Retrying in ${
+          `Attempt ${attempt} failed for ${redirectedURL}: 504 Gateway Timeout. Retrying in ${
             delay / 1000
           }s...`,
         );
         await sleep(delay);
-        delay *= 2; // Exponential backoff
+        delay *= 2;
         continue;
       }
 
       throw new Error(
-        `Failed to fetch local authority data from ${redirectedURL} after ${attempts} attempts: ${response.status} ${response.statusText} - ${content}`,
+        `Failed to fetch local authority data from ${redirectedURL} after ${attempt} attempts: ${response.status} ${response.statusText} - ${content}`,
       );
     } catch (error: unknown) {
-      if (attempts >= maxAttempts) {
+      if (attempt >= maxAttempts) {
         throw new Error(
-          `Failed to fetch local authority data from ${redirectedURL} after ${attempts} attempts. Last error: ${
-            (error as Error).message
+          `Failed to fetch local authority data from ${redirectedURL} after ${attempt} attempts. Last error: ${
+            error instanceof Error ? error.message : String(error)
           }`,
         );
       }
-      // For network errors or other non-HTTP errors, retry with backoff
+
       console.warn(
-        `Attempt ${attempts} failed for ${redirectedURL} with error: ${
-          (error as Error).message
+        `Attempt ${attempt} failed for ${redirectedURL} with error: ${
+          error instanceof Error ? error.message : String(error)
         }. Retrying in ${delay / 1000}s...`,
       );
       await sleep(delay);
-      delay *= 2; // Exponential backoff
+      delay *= 2;
     }
   }
-  // This line should ideally not be reached if logic is correct,
-  // but as a fallback, throw an error.
+
   throw new Error(
     `Failed to fetch local authority data from ${redirectedURL} after ${maxAttempts} attempts.`,
   );

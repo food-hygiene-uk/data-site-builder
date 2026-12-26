@@ -1,6 +1,6 @@
 import { join } from "@std/path";
-import { walk } from "@std/fs";
-import { prettyPrintXml as prettyPrintXml } from "../../lib/xml/xml.mts";
+import { ensureDir, walk } from "@std/fs";
+import { prettyPrintXml } from "../../lib/xml/xml.mts";
 import * as api from "../../ratings-api/rest.mts";
 import { sleep } from "../../lib/sleep/sleep.mts";
 
@@ -10,31 +10,34 @@ const APIBuildPath = join("build", "files", "api");
 Formats JSON and XML files in the specified directory.
 */
 const formatApiFiles = async (): Promise<void> => {
-  const directoryPath = APIBuildPath;
-  console.log(`Starting formatting for files in ${directoryPath}...`);
+  console.log(`Starting formatting for files in ${APIBuildPath}...`);
+
   try {
     let isExistingDirectory = true;
     try {
-      await Deno.stat(directoryPath);
+      await Deno.stat(APIBuildPath);
     } catch {
       isExistingDirectory = false;
     }
     if (!isExistingDirectory) {
-      console.warn(`Directory does not exist: ${directoryPath}`);
+      console.warn(`Directory does not exist: ${APIBuildPath}`);
       return;
     }
+
     let wereAnyFound = false;
-    const directoryEntries = walk(directoryPath, {
+    const directoryEntries = walk(APIBuildPath, {
       exts: [".json", ".xml"],
       includeDirs: false,
       maxDepth: 1,
     });
+
     for await (const directoryEntry of directoryEntries) {
-      wereAnyFound = true;
-      console.log(`Processing: ${directoryEntry.name} in ${directoryPath}`);
       if (!directoryEntry.isFile) continue;
 
-      const filePath = join(directoryPath, directoryEntry.name);
+      wereAnyFound = true;
+      console.log(`Processing: ${directoryEntry.name} in ${APIBuildPath}`);
+
+      const filePath = directoryEntry.path;
 
       if (directoryEntry.name.endsWith(".json")) {
         try {
@@ -65,9 +68,11 @@ const formatApiFiles = async (): Promise<void> => {
         }
       }
     }
+
     if (!wereAnyFound) {
       console.warn(`No .json or .xml files found in ${APIBuildPath}`);
     }
+
     console.log(`Formatting completed for files in ${APIBuildPath}.`);
   } catch (error) {
     console.error(
@@ -79,65 +84,28 @@ const formatApiFiles = async (): Promise<void> => {
 };
 
 export const getFilesApi = async (): Promise<void> => {
+  await ensureDir(APIBuildPath);
+
+  const endpoints = [
+    { name: "authorities", fn: api.authorities },
+    { name: "business-types", fn: api.businessTypes },
+    { name: "countries", fn: api.countries },
+    { name: "ratings", fn: api.ratings },
+    { name: "regions", fn: api.regions },
+    { name: "scheme-types", fn: api.schemeTypes },
+    { name: "score-descriptors", fn: api.scoreDescriptors },
+  ] as const;
+
   for (const language of ["en-GB", "cy-GB"] as const) {
     for (const type of ["json", "xml"] as const) {
-      await sleep(1000);
-      const authoritiesResponse = await api.authorities({ language, type });
-      await Deno.writeTextFile(
-        join(APIBuildPath, `authorities-${language}.${type}`),
-        String(authoritiesResponse),
-      );
-
-      sleep(1000);
-
-      const businessTypesResponse = await api.businessTypes({ language, type });
-      await Deno.writeTextFile(
-        join(APIBuildPath, `business-types-${language}.${type}`),
-        String(businessTypesResponse),
-      );
-
-      sleep(1000);
-
-      const countriesResponse = await api.countries({ language, type });
-      await Deno.writeTextFile(
-        join(APIBuildPath, `countries-${language}.${type}`),
-        String(countriesResponse),
-      );
-
-      sleep(1000);
-
-      const ratingsResponse = await api.ratings({ language, type });
-      await Deno.writeTextFile(
-        join(APIBuildPath, `ratings-${language}.${type}`),
-        String(ratingsResponse),
-      );
-
-      sleep(1000);
-
-      const regionsResponse = await api.regions({ language, type });
-      await Deno.writeTextFile(
-        join(APIBuildPath, `regions-${language}.${type}`),
-        String(regionsResponse),
-      );
-
-      sleep(1000);
-
-      const schemeTypesResponse = await api.schemeTypes({ language, type });
-      await Deno.writeTextFile(
-        join(APIBuildPath, `scheme-types-${language}.${type}`),
-        String(schemeTypesResponse),
-      );
-
-      sleep(1000);
-
-      const scoreDescriptorsResponse = await api.scoreDescriptors({
-        language,
-        type,
-      });
-      await Deno.writeTextFile(
-        join(APIBuildPath, `score-descriptors-${language}.${type}`),
-        String(scoreDescriptorsResponse),
-      );
+      for (const endpoint of endpoints) {
+        await sleep(1000);
+        const response = await endpoint.fn({ language, type });
+        await Deno.writeTextFile(
+          join(APIBuildPath, `${endpoint.name}-${language}.${type}`),
+          response,
+        );
+      }
     }
   }
 
