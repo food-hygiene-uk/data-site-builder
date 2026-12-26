@@ -273,7 +273,7 @@ describe("generateEstablishments", () => {
           ...baseMockEstablishment,
           FHRSID: Math.floor(Math.random() * 100_000),
           BusinessName: `Random Business ${index}`,
-          RatingValue: ratingValue.toString(),
+          RatingValue: String(ratingValue),
           RatingKey: `fhrs_${ratingValue}_en-GB`,
         });
       }
